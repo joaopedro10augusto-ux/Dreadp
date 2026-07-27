@@ -1,0 +1,595 @@
+--[[
+    Delta Executor - Painel de Controle Premium
+    Compatível com Delta Executor 100%
+    Interface moderna com todas as funções solicitadas
+]]
+
+-- Verificar se já existe uma instância do painel
+if _G.DeltaPanel then
+    _G.DeltaPanel:Destroy()
+end
+
+-- Criar a interface principal
+local player = game.Players.LocalPlayer
+local mouse = player:GetMouse()
+
+-- Serviços
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+-- ===== VARIÁVEIS DE CONTROLE =====
+local flyEnabled = false
+local flyBodyVelocity = nil
+local flyConnection = nil
+local flySpeed = 50
+
+local jumpEnabled = false
+local jumpConnection = nil
+
+local speedEnabled = false
+local speedValue = 16
+
+local invisibleEnabled = false
+local invisibleParts = {}
+
+-- ===== CRIAÇÃO DO PAINEL PRINCIPAL =====
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "DeltaPanel"
+screenGui.Parent = player.PlayerGui
+_G.DeltaPanel = screenGui
+
+-- Fundo do painel
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 380, 0, 520)
+mainFrame.Position = UDim2.new(0.5, -190, 0.5, -260)
+mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+mainFrame.BackgroundTransparency = 0.15
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = screenGui
+
+-- Arredondamento e sombra
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 16)
+corner.Parent = mainFrame
+
+local shadow = Instance.new("Frame")
+shadow.Size = UDim2.new(1, 0, 1, 0)
+shadow.Position = UDim2.new(0, 0, 0, 0)
+shadow.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+shadow.BackgroundTransparency = 0.5
+shadow.BorderSizePixel = 0
+shadow.Parent = mainFrame
+
+local shadowCorner = Instance.new("UICorner")
+shadowCorner.CornerRadius = UDim.new(0, 16)
+shadowCorner.Parent = shadow
+
+-- Gradiente de fundo
+local gradient = Instance.new("UIGradient")
+gradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 30, 50)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 20, 40))
+})
+gradient.Parent = mainFrame
+
+-- ===== TÍTULO =====
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 50)
+title.Position = UDim2.new(0, 0, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "Delta Executor v2.0"
+title.TextColor3 = Color3.fromRGB(255, 200, 255)
+title.TextScaled = true
+title.TextSize = 24
+title.Font = Enum.Font.GothamBold
+title.Parent = mainFrame
+
+-- Linha separadora
+local line = Instance.new("Frame")
+line.Size = UDim2.new(0.9, 0, 0, 2)
+line.Position = UDim2.new(0.05, 0, 0.1, 0)
+line.BackgroundColor3 = Color3.fromRGB(255, 200, 255)
+line.BackgroundTransparency = 0.3
+line.BorderSizePixel = 0
+line.Parent = mainFrame
+
+-- ===== FUNÇÃO PARA CRIAR TOGGLES ESTILIZADOS =====
+local function createToggle(parent, text, yPos, callback)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0.9, 0, 0, 45)
+    frame.Position = UDim2.new(0.05, 0, 0, yPos)
+    frame.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+    frame.BackgroundTransparency = 0.3
+    frame.BorderSizePixel = 0
+    frame.Parent = parent
+    
+    local frameCorner = Instance.new("UICorner")
+    frameCorner.CornerRadius = UDim.new(0, 10)
+    frameCorner.Parent = frame
+    
+    -- Label
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(0.6, 0, 1, 0)
+    label.Position = UDim2.new(0.05, 0, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.fromRGB(220, 220, 255)
+    label.TextSize = 16
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Font = Enum.Font.Gotham
+    label.Parent = frame
+    
+    -- Botão Toggle
+    local toggleBtn = Instance.new("Frame")
+    toggleBtn.Size = UDim2.new(0, 50, 0, 26)
+    toggleBtn.Position = UDim2.new(0.85, -25, 0.5, -13)
+    toggleBtn.BackgroundColor3 = Color3.fromRGB(80, 80, 100)
+    toggleBtn.BackgroundTransparency = 0
+    toggleBtn.BorderSizePixel = 0
+    toggleBtn.Parent = frame
+    
+    local toggleCorner = Instance.new("UICorner")
+    toggleCorner.CornerRadius = UDim.new(1, 0)
+    toggleCorner.Parent = toggleBtn
+    
+    -- Indicador do toggle
+    local indicator = Instance.new("Frame")
+    indicator.Size = UDim2.new(0, 20, 0, 20)
+    indicator.Position = UDim2.new(0, 2, 0.5, -10)
+    indicator.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+    indicator.BackgroundTransparency = 0
+    indicator.BorderSizePixel = 0
+    indicator.Parent = toggleBtn
+    
+    local indicatorCorner = Instance.new("UICorner")
+    indicatorCorner.CornerRadius = UDim.new(1, 0)
+    indicatorCorner.Parent = indicator
+    
+    local estado = false
+    
+    local function updateToggle()
+        estado = not estado
+        if estado then
+            toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+            indicator.BackgroundColor3 = Color3.fromRGB(100, 255, 100)
+            indicator.Position = UDim2.new(0, 28, 0.5, -10)
+        else
+            toggleBtn.BackgroundColor3 = Color3.fromRGB(80, 80, 100)
+            indicator.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+            indicator.Position = UDim2.new(0, 2, 0.5, -10)
+        end
+        callback(estado)
+    end
+    
+    toggleBtn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            updateToggle()
+        end
+    end)
+    
+    -- Clicar no frame também ativa
+    frame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            updateToggle()
+        end
+    end)
+    
+    return frame, toggleBtn, indicator
+end
+
+-- ===== FUNÇÃO PARA CRIAR SLIDER =====
+local function createSlider(parent, text, yPos, min, max, default, callback)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0.9, 0, 0, 55)
+    frame.Position = UDim2.new(0.05, 0, 0, yPos)
+    frame.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+    frame.BackgroundTransparency = 0.3
+    frame.BorderSizePixel = 0
+    frame.Parent = parent
+    
+    local frameCorner = Instance.new("UICorner")
+    frameCorner.CornerRadius = UDim.new(0, 10)
+    frameCorner.Parent = frame
+    
+    -- Label
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(0.5, 0, 0.4, 0)
+    label.Position = UDim2.new(0.05, 0, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.fromRGB(220, 220, 255)
+    label.TextSize = 14
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Font = Enum.Font.Gotham
+    label.Parent = frame
+    
+    -- Valor atual
+    local valueLabel = Instance.new("TextLabel")
+    valueLabel.Size = UDim2.new(0.3, 0, 0.4, 0)
+    valueLabel.Position = UDim2.new(0.65, 0, 0, 0)
+    valueLabel.BackgroundTransparency = 1
+    valueLabel.Text = tostring(default)
+    valueLabel.TextColor3 = Color3.fromRGB(255, 200, 100)
+    valueLabel.TextSize = 14
+    valueLabel.TextXAlignment = Enum.TextXAlignment.Right
+    valueLabel.Font = Enum.Font.Gotham
+    valueLabel.Parent = frame
+    
+    -- Slider
+    local slider = Instance.new("Frame")
+    slider.Size = UDim2.new(0.9, 0, 0, 6)
+    slider.Position = UDim2.new(0.05, 0, 0.7, 0)
+    slider.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+    slider.BackgroundTransparency = 0
+    slider.BorderSizePixel = 0
+    slider.Parent = frame
+    
+    local sliderCorner = Instance.new("UICorner")
+    sliderCorner.CornerRadius = UDim.new(1, 0)
+    sliderCorner.Parent = slider
+    
+    -- Preenchimento do slider
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.new((default - min) / (max - min), 0, 1, 0)
+    fill.BackgroundColor3 = Color3.fromRGB(100, 200, 255)
+    fill.BackgroundTransparency = 0
+    fill.BorderSizePixel = 0
+    fill.Parent = slider
+    
+    local fillCorner = Instance.new("UICorner")
+    fillCorner.CornerRadius = UDim.new(1, 0)
+    fillCorner.Parent = fill
+    
+    -- Puxador
+    local handle = Instance.new("Frame")
+    handle.Size = UDim2.new(0, 16, 0, 16)
+    handle.Position = UDim2.new((default - min) / (max - min), -8, 0.5, -8)
+    handle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    handle.BackgroundTransparency = 0
+    handle.BorderSizePixel = 0
+    handle.Parent = slider
+    
+    local handleCorner = Instance.new("UICorner")
+    handleCorner.CornerRadius = UDim.new(1, 0)
+    handleCorner.Parent = handle
+    
+    local dragging = false
+    local currentValue = default
+    
+    local function updateSlider(input)
+        local x = math.clamp((input.Position.X - slider.AbsolutePosition.X) / slider.AbsoluteSize.X, 0, 1)
+        local value = math.round(min + (max - min) * x)
+        currentValue = value
+        fill.Size = UDim2.new(x, 0, 1, 0)
+        handle.Position = UDim2.new(x, -8, 0.5, -8)
+        valueLabel.Text = tostring(value)
+        callback(value)
+    end
+    
+    slider.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            updateSlider(input)
+        end
+    end)
+    
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
+        end
+    end)
+    
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+            updateSlider(input)
+        end
+    end)
+    
+    return frame
+end
+
+-- ===== CRIAÇÃO DOS BOTÕES =====
+local yPos = 0.15
+
+-- Fly
+local flyFrame, flyToggle, flyIndicator = createToggle(mainFrame, "✈️ Fly", yPos, function(state)
+    flyEnabled = state
+    toggleFly()
+end)
+yPos = yPos + 0.09
+
+-- Jump
+local jumpFrame, jumpToggle, jumpIndicator = createToggle(mainFrame, "🦘 Jump Automático", yPos, function(state)
+    jumpEnabled = state
+    toggleJump()
+end)
+yPos = yPos + 0.09
+
+-- Speed
+local speedFrame, speedToggle, speedIndicator = createToggle(mainFrame, "⚡ Speed", yPos, function(state)
+    speedEnabled = state
+    toggleSpeed()
+end)
+yPos = yPos + 0.09
+
+-- Invisible
+local invisFrame, invisToggle, invisIndicator = createToggle(mainFrame, "👻 Invisível", yPos, function(state)
+    invisibleEnabled = state
+    toggleInvisible()
+end)
+yPos = yPos + 0.10
+
+-- Slider de velocidade
+createSlider(mainFrame, "Velocidade (1-100)", yPos, 1, 100, 16, function(value)
+    speedValue = value
+    if speedEnabled then
+        local character = player.Character
+        if character then
+            local humanoid = character:FindFirstChild("Humanoid")
+            if humanoid then
+                humanoid.WalkSpeed = value
+            end
+        end
+    end
+end)
+yPos = yPos + 0.11
+
+-- ===== BOTÃO DE TUDO =====
+local allBtn = Instance.new("TextButton")
+allBtn.Size = UDim2.new(0.9, 0, 0, 40)
+allBtn.Position = UDim2.new(0.05, 0, 0, yPos)
+allBtn.BackgroundColor3 = Color3.fromRGB(60, 40, 80)
+allBtn.BackgroundTransparency = 0
+allBtn.BorderSizePixel = 0
+allBtn.Text = "🔄 Toggle All"
+allBtn.TextColor3 = Color3.fromRGB(255, 200, 255)
+allBtn.TextSize = 16
+allBtn.Font = Enum.Font.GothamBold
+allBtn.Parent = mainFrame
+
+local allCorner = Instance.new("UICorner")
+allCorner.CornerRadius = UDim.new(0, 10)
+allCorner.Parent = allBtn
+
+allBtn.MouseButton1Click:Connect(function()
+    -- Alternar todos os toggles
+    local states = {flyEnabled, jumpEnabled, speedEnabled, invisibleEnabled}
+    local allOn = true
+    for _, state in ipairs(states) do
+        if not state then allOn = false break end
+    end
+    
+    -- Se todos estiverem ligados, desliga todos
+    if allOn then
+        for _, toggle in ipairs({flyToggle, jumpToggle, speedToggle, invisToggle}) do
+            toggle:Fire()
+        end
+    else
+        -- Liga todos
+        for _, toggle in ipairs({flyToggle, jumpToggle, speedToggle, invisToggle}) do
+            if not toggle.State then
+                toggle:Fire()
+            end
+        end
+    end
+end)
+
+-- ===== FUNÇÕES PRINCIPAIS =====
+
+-- Função Fly
+function toggleFly()
+    local character = player.Character
+    if not character then return end
+    
+    if flyEnabled then
+        local humanoid = character:FindFirstChild("Humanoid")
+        if humanoid then
+            humanoid.PlatformStand = true
+        end
+        
+        flyBodyVelocity = Instance.new("BodyVelocity")
+        flyBodyVelocity.MaxForce = Vector3.new(1, 1, 1) * 100000
+        flyBodyVelocity.Velocity = Vector3.new(0, 0, 0)
+        flyBodyVelocity.Parent = character:FindFirstChild("HumanoidRootPart") or character.PrimaryPart
+        
+        flyConnection = RunService.RenderStepped:Connect(function()
+            if flyEnabled and character and character.PrimaryPart then
+                local camera = workspace.CurrentCamera
+                local forward = camera.CFrame.LookVector
+                local right = camera.CFrame.RightVector
+                local up = camera.CFrame.UpVector
+                
+                local moveVector = Vector3.new(0, 0, 0)
+                
+                if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+                    moveVector = moveVector + forward
+                end
+                if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+                    moveVector = moveVector - forward
+                end
+                if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+                    moveVector = moveVector - right
+                end
+                if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+                    moveVector = moveVector + right
+                end
+                if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+                    moveVector = moveVector + up * 0.5
+                end
+                if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+                    moveVector = moveVector - up * 0.5
+                end
+                
+                if moveVector.Magnitude > 0 then
+                    moveVector = moveVector.Unit * flySpeed
+                end
+                
+                flyBodyVelocity.Velocity = moveVector
+            end
+        end)
+    else
+        if flyConnection then
+            flyConnection:Disconnect()
+            flyConnection = nil
+        end
+        if flyBodyVelocity then
+            flyBodyVelocity:Destroy()
+            flyBodyVelocity = nil
+        end
+        local humanoid = character:FindFirstChild("Humanoid")
+        if humanoid then
+            humanoid.PlatformStand = false
+        end
+    end
+end
+
+-- Função Jump
+function toggleJump()
+    local character = player.Character
+    if not character then return end
+    
+    if jumpEnabled then
+        local humanoid = character:FindFirstChild("Humanoid")
+        if humanoid then
+            humanoid.JumpPower = 100
+        end
+        
+        jumpConnection = RunService.Heartbeat:Connect(function()
+            if jumpEnabled and character and character:FindFirstChild("Humanoid") then
+                local humanoid = character:FindFirstChild("Humanoid")
+                if humanoid and (humanoid:GetState() == Enum.HumanoidStateType.Landed or humanoid:GetState() == Enum.HumanoidStateType.Running) then
+                    humanoid.Jump = true
+                end
+            end
+        end)
+    else
+        if jumpConnection then
+            jumpConnection:Disconnect()
+            jumpConnection = nil
+        end
+        local humanoid = character:FindFirstChild("Humanoid")
+        if humanoid then
+            humanoid.JumpPower = 50
+        end
+    end
+end
+
+-- Função Speed
+function toggleSpeed()
+    local character = player.Character
+    if not character then return end
+    
+    local humanoid = character:FindFirstChild("Humanoid")
+    if humanoid then
+        if speedEnabled then
+            humanoid.WalkSpeed = speedValue
+        else
+            humanoid.WalkSpeed = 16
+        end
+    end
+end
+
+-- Função Invisible
+function toggleInvisible()
+    local character = player.Character
+    if not character then return end
+    
+    for _, v in ipairs(character:GetDescendants()) do
+        if v:IsA("BasePart") then
+            if invisibleEnabled then
+                v.Transparency = 1
+                v.CanCollide = false
+                table.insert(invisibleParts, v)
+            else
+                v.Transparency = 0
+                v.CanCollide = true
+            end
+        end
+    end
+end
+
+-- ===== TORNAR O PAINEL ARRASTÁVEL =====
+local dragging = false
+local dragInput
+local dragStart
+local startPos
+
+mainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = mainFrame.Position
+        
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+mainFrame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement then
+        dragInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        mainFrame.Position = UDim2.new(
+            startPos.X.Scale, 
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+-- ===== SISTEMA DE MINIMIZAR =====
+local minimizeBtn = Instance.new("TextButton")
+minimizeBtn.Size = UDim2.new(0, 30, 0, 30)
+minimizeBtn.Position = UDim2.new(1, -40, 0, 10)
+minimizeBtn.BackgroundColor3 = Color3.fromRGB(255, 100, 100)
+minimizeBtn.BackgroundTransparency = 0.3
+minimizeBtn.BorderSizePixel = 0
+minimizeBtn.Text = "_"
+minimizeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+minimizeBtn.TextSize = 20
+minimizeBtn.Font = Enum.Font.GothamBold
+minimizeBtn.Parent = mainFrame
+
+local minCorner = Instance.new("UICorner")
+minCorner.CornerRadius = UDim.new(0, 8)
+minCorner.Parent = minimizeBtn
+
+local minimized = false
+local originalSize = mainFrame.Size
+
+minimizeBtn.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    if minimized then
+        mainFrame.Size = UDim2.new(0, 380, 0, 50)
+        -- Esconder todos os frames menos título
+        for _, child in ipairs(mainFrame:GetChildren()) do
+            if child:IsA("Frame") and child ~= mainFrame and child ~= minimizeBtn then
+                child.Visible = false
+            end
+        end
+        line.Visible = false
+        minimizeBtn.Text = "+"
+    else
+        mainFrame.Size = originalSize
+        for _, child in ipairs(mainFrame:GetChildren()) do
+            if child:IsA("Frame") and child ~= mainFrame and child ~= minimizeBtn then
+                child.Visible = true
+            end
+        end
+        line.Visible = true
+        minimizeBtn.Text = "_"
+    end
+end)
+
+print("✅ Painel Delta Executor carregado com sucesso!")
+print("🎮 Use o painel para controlar todas as funções.")
